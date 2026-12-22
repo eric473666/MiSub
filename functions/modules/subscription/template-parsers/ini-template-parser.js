@@ -169,9 +169,10 @@ export function parseIniTemplate(templateText, options = {}) {
             name: options.fileName || 'MiSub',
             source: 'ini',
             target: options.targetFormat || 'clash',
-            // [逻辑说明] ruleLevel 在 INI 模式下暂不直接影响生成，因为 INI 自带了 hardcoded rules。
-            // 仅作为元数据打包进 TemplateModel，供未来动态模板扩展使用。
-            ruleLevel: options.ruleLevel || 'std',
+            // Explicit templates own their group list. Keep auto-regions for existing INI files.
+            ruleLevel: aclCustomLines.some(line => /^misub_auto_groups\s*=\s*false$/i.test(line))
+                ? 'base'
+                : options.ruleLevel || 'std',
             isMeta: Boolean(options.isMeta)
         },
         proxies: options.proxies || [],

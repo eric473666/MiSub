@@ -182,6 +182,10 @@ function parseVlessUrl(url) {
             if (params.get('pbk')) realityOpts['public-key'] = params.get('pbk');
             if (params.get('sid')) realityOpts['short-id'] = params.get('sid');
             if (params.get('spx')) realityOpts['spider-x'] = params.get('spx');
+            const hybrid = params.get('support-x25519mlkem768')?.trim().toLowerCase();
+            if (hybrid === 'true' || hybrid === '1' || hybrid === 'false' || hybrid === '0') {
+                realityOpts['support-x25519mlkem768'] = hybrid === 'true' || hybrid === '1';
+            }
             if (Object.keys(realityOpts).length > 0) {
                 proxy['reality-opts'] = realityOpts;
             }
