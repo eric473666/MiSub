@@ -100,6 +100,21 @@ export function resolveTemplateUrl(mode, value, fallbackUrl = '') {
     return normalizedValue;
 }
 
+// A profile owner can try V26 on one client before replacing the saved V25
+// template. Only the fixed sibling asset on this same deployment is allowed.
+export function previewClashTemplate(templateUrl, requestUrl) {
+    if (requestUrl.searchParams.get('v26') !== '1' || requestUrl.protocol !== 'https:') return templateUrl;
+    try {
+        const saved = new URL(templateUrl);
+        if (saved.origin === requestUrl.origin && saved.pathname === '/misub-custom-clash-25.ini') {
+            return new URL('/misub-custom-clash-26.ini', saved.origin).href;
+        }
+    } catch {
+        // Non-URL and built-in templates keep their original behavior.
+    }
+    return templateUrl;
+}
+
 export function resolveTemplateSource(value) {
     const normalizedValue = typeof value === 'string' ? value.trim() : '';
     if (!normalizedValue) return { kind: 'none', value: '' };
@@ -323,7 +338,11 @@ export async function handleMisubRequest(context) {
     const templateUrl = currentProfile
         ? resolveTemplateUrl(currentProfile.transformConfigMode, currentProfile.transformConfig, globalTemplateUrl)
         : globalTemplateUrl;
-    const templateSource = resolveTemplateSource(templateUrl);
+    const templateSource = resolveTemplateSource(
+        currentProfile && useBuiltin && targetFormat === 'clash'
+            ? previewClashTemplate(templateUrl, url)
+            : templateUrl
+    );
 
     // [逻辑统一] 规则等级：URL 参数 > 订阅组设置 > 全局设置 > 默认值 (std)
     // [重要变更] 如果使用了远程自定义配置 (templateSource.kind === 'remote')，则完全禁用内置等级 (强制为 none)

@@ -1,4 +1,5 @@
 import yaml from 'js-yaml';
+import { adaptiveClient, applyAdaptivePolicy } from './adaptive-clash.js';
 import { clashFix } from '../../../utils/format-utils.js';
 import { normalizeUnifiedTemplateModel } from '../template-model.js';
 
@@ -152,7 +153,8 @@ function mapRule(rule, ruleProviderMap) {
 
 export function renderClashFromTemplateModel(model, options = {}) {
     const normalizedModel = normalizeUnifiedTemplateModel(model);
-    const stash = isStashUserAgent(options.userAgent);
+    const client = normalizedModel.extras.adaptive ? adaptiveClient(options) : null;
+    const stash = client ? client.stash : isStashUserAgent(options.userAgent);
 
     const ruleProviders = {};
     const ruleProviderMap = new Map();
@@ -215,6 +217,8 @@ export function renderClashFromTemplateModel(model, options = {}) {
             'subscription-url': normalizedModel.settings.managedConfigUrl || ''
         }
     };
+
+    if (client) applyAdaptivePolicy(config, client);
 
     let yamlStr = yaml.dump(config, {
         indent: 2,

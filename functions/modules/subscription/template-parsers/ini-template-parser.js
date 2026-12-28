@@ -92,7 +92,23 @@ function parseAclRuleSetLine(line) {
     };
 }
 
-function parseAclProxyGroupLine(line) {
+// Only opted-in Clash templates accept these extra fields. Never merge arbitrary
+// key=value parts into the output (especially name, type, proxies or use).
+function parseHealthOption(part, options) {
+    const key = part.slice(0, part.indexOf('='));
+    const value = part.slice(key.length + 1);
+    if (key === 'lazy' || key === 'stash-smart') {
+        if (/^(true|false)$/.test(value)) options[key] = value === 'true';
+    } else if (key === 'timeout' || key === 'max-failed-times') {
+        if (/^[1-9]\d{0,5}$/.test(value)) options[key] = Number(value);
+    } else if (key === 'expected-status') {
+        if (/^[1-5]\d{2}$/.test(value)) options[key] = value;
+    } else if ((key === 'stash-priority' || key === 'mihomo-first') && value) {
+        options[key] = value;
+    }
+}
+
+function parseAclProxyGroupLine(line, adaptive) {
     const raw = line.replace(/^custom_proxy_group=/i, '');
     const parts = raw.split('`').map(part => part.trim()).filter(Boolean);
     if (parts.length < 2) return null;
@@ -110,6 +126,10 @@ function parseAclProxyGroupLine(line) {
         }
         if (/^https?:\/\//i.test(part)) {
             options.url = part;
+            continue;
+        }
+        if (adaptive && /^[a-z-]+=/.test(part)) {
+            parseHealthOption(part, options);
             continue;
         }
         // 支持纯数字或带逗号的数字序列（如 300 或 300,,50）
@@ -146,9 +166,11 @@ function parseAclProxyGroupLine(line) {
 export function parseIniTemplate(templateText, options = {}) {
     const sections = parseIniSections(templateText);
     const aclCustomLines = sections.get('custom') || [];
+    const adaptive = (options.targetFormat || 'clash') === 'clash'
+        && aclCustomLines.some(line => /^misub_adaptive\s*=\s*true$/i.test(line));
     const parsedAclGroups = aclCustomLines
         .filter(line => /^custom_proxy_group=/i.test(line.trim()))
-        .map(parseAclProxyGroupLine)
+        .map(line => parseAclProxyGroupLine(line, adaptive))
         .filter(Boolean);
     const parsedAclRules = aclCustomLines
         .filter(line => /^ruleset=/i.test(line.trim()))
@@ -175,6 +197,7 @@ export function parseIniTemplate(templateText, options = {}) {
                 : options.ruleLevel || 'std',
             isMeta: Boolean(options.isMeta)
         },
+        extras: adaptive ? { adaptive: true } : {},
         proxies: options.proxies || [],
         groups,
         rules,
